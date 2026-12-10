@@ -2,6 +2,8 @@
 
 Experimental datasets, Jupyter notebooks, Python analysis scripts, and plots for third-year undergraduate physics practicals.
 
+> **Interactive Dashboard:** Open [`physics_labs_visualizer.html`](./physics_labs_visualizer.html) in any browser to explore interactive plots, regression fits, and data tables for all four experiments.
+
 ## Contents
 
 ### 1. `band_gap/` — Semiconductor Band Gap

@@ -1,0 +1,877 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Third Year Physics Labs — Interactive Data Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --content: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --chart-1: #2563eb;
+      --chart-2: #dc2626;
+      --chart-3: #f97316;
+      --chart-4: #0d9488;
+      --chart-5: #7c3aed;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --content: #111827;
+        --card: #111827;
+        --border: #1f2937;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --primary: #60a5fa;
+        --success: #4ade80;
+        --chart-1: #60a5fa;
+        --chart-2: #f87171;
+        --chart-3: #fb923c;
+        --chart-4: #2dd4bf;
+        --chart-5: #a78bfa;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5 min-w-0">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div class="min-w-0">
+        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--foreground)]">
+          Third Year Physics Laboratory Portfolio
+        </h1>
+        <p class="text-sm text-[var(--muted-foreground)] mt-1">
+          Interactive visualization of experimental datasets across 4 physics practical folders
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] font-mono">
+          4 folders &middot; 7 CSVs
+        </span>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 border-b border-[var(--border)]" role="tablist">
+      <button data-tab="overview" class="tab-btn px-3.5 py-2 rounded-t-lg text-sm font-medium border-b-2 transition-colors">
+        Overview
+      </button>
+      <button data-tab="bandgap" class="tab-btn px-3.5 py-2 rounded-t-lg text-sm font-medium border-b-2 transition-colors">
+        Band Gap
+      </button>
+      <button data-tab="gm" class="tab-btn px-3.5 py-2 rounded-t-lg text-sm font-medium border-b-2 transition-colors">
+        G-M Background &amp; Absorption
+      </button>
+      <button data-tab="inverse" class="tab-btn px-3.5 py-2 rounded-t-lg text-sm font-medium border-b-2 transition-colors">
+        G-M Plateau &amp; Inverse Square
+      </button>
+      <button data-tab="zener" class="tab-btn px-3.5 py-2 rounded-t-lg text-sm font-medium border-b-2 transition-colors">
+        Zener Diode Regulation
+      </button>
+    </nav>
+
+    <!-- Tab Content Area -->
+    <main id="tab-content" class="space-y-5 min-w-0"></main>
+  </div>
+
+  <!-- Floating Tooltip -->
+  <div id="tooltip" class="fixed pointer-events-none hidden z-50 px-3 py-2 rounded-lg text-xs bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-lg font-mono"></div>
+
+  <script>
+    // =========================================================================
+    // Exact Experimental Datasets from Workspace CSV Files
+    // =========================================================================
+
+    // 1. band_gap/bandgap.csv
+    const bandGapData = [
+      { T: 318, Ic: 14 }, { T: 320, Ic: 15 }, { T: 322, Ic: 15 }, { T: 324, Ic: 16 },
+      { T: 326, Ic: 17 }, { T: 328, Ic: 18 }, { T: 330, Ic: 19 }, { T: 332, Ic: 21 },
+      { T: 334, Ic: 23 }, { T: 336, Ic: 25 }, { T: 338, Ic: 28 }, { T: 340, Ic: 30 },
+      { T: 342, Ic: 33 }, { T: 344, Ic: 37 }, { T: 346, Ic: 41 }, { T: 348, Ic: 45 }
+    ];
+
+    // 2a. gm_counter_background/data/absorption_data.csv
+    const absorptionData = [
+      { x: 0.0, counts: 1053, err: 32.45 },
+      { x: 2.0, counts: 768, err: 27.71 },
+      { x: 4.0, counts: 551, err: 23.47 },
+      { x: 6.0, counts: 412, err: 20.30 },
+      { x: 8.0, counts: 305, err: 17.46 },
+      { x: 10.0, counts: 218, err: 14.76 },
+      { x: 12.0, counts: 165, err: 12.85 },
+      { x: 14.0, counts: 121, err: 11.00 },
+      { x: 16.0, counts: 94, err: 9.70 },
+      { x: 18.0, counts: 66, err: 8.12 },
+      { x: 20.0, counts: 48, err: 6.93 }
+    ];
+
+    // 2b. gm_counter_background/data/data.csv (100 intervals per direction)
+    const gmDirectionalRaw = {
+      down: [4,3,6,6,4,2,4,5,5,5,4,7,4,4,5,5,5,7,6,3,5,5,4,3,4,3,1,8,6,4,4,6,3,2,4,5,5,4,1,5,6,8,5,3,7,3,1,10,6,4,6,5,5,6,5,6,4,6,8,3,1,5,5,10,8,6,5,3,6,7,1,5,3,3,5,4,3,4,6,3,5,4,5,3,5,3,5,2,5,4,1,4,5,1,4,1,4,8,6,5],
+      up: [4,6,4,4,2,2,6,2,3,9,4,3,3,2,1,4,4,3,4,6,5,3,7,8,4,4,4,5,2,8,3,8,4,7,5,3,4,3,4,3,8,4,4,4,5,11,5,6,5,2,5,5,3,4,2,7,4,8,2,3,1,9,4,5,9,1,7,4,5,6,3,6,7,4,3,6,1,3,1,5,5,5,7,7,6,6,3,6,7,1,1,3,4,3,4,7,5,2,5,2],
+      north: [6,6,5,6,3,3,5,6,3,5,2,1,7,14,5,2,5,8,6,3,3,8,4,6,5,5,1,3,3,6,2,6,7,3,5,6,6,7,7,1,3,5,4,5,5,6,2,5,9,5,4,5,3,5,5,2,6,4,6,4,3,5,2,3,8,3,6,4,5,6,6,7,9,5,9,5,1,3,3,4,6,4,4,5,5,5,5,4,3,2,3,3,5,3,5,5,5,4,4,3],
+      east: [4,10,2,7,4,2,4,7,6,7,7,8,3,6,4,6,5,3,6,4,5,5,4,1,4,3,4,6,3,4,9,2,6,4,4,5,5,1,4,6,3,2,4,9,7,5,3,4,3,4,8,4,4,8,5,7,4,5,2,2,3,7,8,9,1,3,4,5,4,7,8,6,2,5,3,6,6,4,3,4,2,8,4,2,7,4,2,7,4,4,7,6,7,11,2,7,5,3,4,8],
+      south: [3,4,6,5,7,6,3,5,3,3,2,4,2,2,5,6,2,4,5,4,7,6,2,4,5,5,5,3,5,4,3,4,5,6,6,3,4,5,3,5,4,4,4,4,2,1,4,2,5,3,5,4,2,7,4,4,7,8,6,9,5,5,6,4,4,6,5,8,2,5,2,11,3,4,5,4,6,5,1,3,2,7,8,4,5,5,4,1,4,4,3,2,5,8,4,4,6,3,5,3],
+      west: [4,8,8,5,2,6,3,5,6,5,6,9,3,4,5,3,4,7,4,2,7,4,6,5,6,2,3,3,4,5,4,7,1,3,1,3,6,2,6,7,5,2,8,10,2,2,5,3,3,2,3,1,8,6,3,6,7,5,3,5,3,7,3,6,4,5,5,3,3,5,5,2,5,3,5,1,5,1,3,5,5,5,4,2,5,5,4,5,2,5,2,3,3,4,4,3,6,7,7,3]
+    };
+
+    // 3a. inverse_square/inverse_square.csv
+    const gmPlateauData = [
+      { v: 350, c1: 0, c2: 0, c3: 0, avg: 0 },
+      { v: 375, c1: 0, c2: 0, c3: 0, avg: 0 },
+      { v: 400, c1: 6358, c2: 6367, c3: 6287, avg: 6317 },
+      { v: 425, c1: 6735, c2: 6694, c3: 6735, avg: 6737 },
+      { v: 450, c1: 6825, c2: 6762, c3: 6805, avg: 6797 },
+      { v: 475, c1: 6795, c2: 6721, c3: 6870, avg: 6795 },
+      { v: 500, c1: 6784, c2: 6787, c3: 6749, avg: 6773 },
+      { v: 525, c1: 6723, c2: 6823, c3: 6777, avg: 6774 },
+      { v: 550, c1: 6667, c2: 6750, c3: 6741, avg: 6719 },
+      { v: 575, c1: 6743, c2: 6718, c3: 6873, avg: 6778 },
+      { v: 600, c1: 6746, c2: 6757, c3: 6855, avg: 6786 },
+      { v: 625, c1: 6760, c2: 6895, c3: 6835, avg: 6830 },
+      { v: 650, c1: 6698, c2: 6833, c3: 6726, avg: 6752 },
+      { v: 675, c1: 6838, c2: 6853, c3: 6733, avg: 6805 },
+      { v: 700, c1: 6725, c2: 6751, c3: 6776, avg: 6751 },
+      { v: 725, c1: 6848, c2: 6712, c3: 6783, avg: 6781 },
+      { v: 750, c1: 6732, c2: 6711, c3: 6823, avg: 6755 },
+      { v: 775, c1: 6707, c2: 6717, c3: 6776, avg: 6733 },
+      { v: 800, c1: 6891, c2: 6815, c3: 6816, avg: 6840 }
+    ];
+
+    // 3b. inverse_square/inverse_square1.csv (background avg = 15 subtracted in notebook)
+    const inverseSquareData = [
+      { r: 2, c1: 4993, c2: 5074, c3: 5024, c4: 5032, c5: 4977, avg: 5020 },
+      { r: 3, c1: 2680, c2: 2675, c3: 2736, c4: 2610, c5: 2671, avg: 2674 },
+      { r: 4, c1: 1494, c2: 1604, c3: 1523, c4: 1687, c5: 1535, avg: 1537 },
+      { r: 5, c1: 1037, c2: 981, c3: 979, c4: 1019, c5: 1002, avg: 1003 },
+      { r: 6, c1: 665, c2: 689, c3: 670, c4: 738, c5: 692, avg: 690 },
+      { r: 7, c1: 551, c2: 536, c3: 535, c4: 531, c5: 541, avg: 538 },
+      { r: 8, c1: 407, c2: 411, c3: 420, c4: 431, c5: 408, avg: 415 },
+      { r: 9, c1: 330, c2: 330, c3: 343, c4: 320, c5: 328, avg: 332 }
+    ];
+
+    // 4a. zener_diode/zener_diode.csv
+    const zenerLineData = [
+      { vin: 0, vout: 0 }, { vin: 1, vout: 0.9 }, { vin: 2, vout: 1.8 }, { vin: 3, vout: 2.8 },
+      { vin: 4, vout: 3.6 }, { vin: 5, vout: 4.5 }, { vin: 6, vout: 5.4 }, { vin: 7, vout: 6.2 },
+      { vin: 8, vout: 6.7 }, { vin: 9, vout: 7.1 }, { vin: 10, vout: 7.1 }, { vin: 11, vout: 7.1 },
+      { vin: 12, vout: 7.1 }
+    ];
+
+    // 4b. zener_diode/zener_diode_resistance.csv
+    const zenerLoadData = [
+      { rl: 0, vout: 0 }, { rl: 0.5, vout: 3.5 }, { rl: 1, vout: 5 }, { rl: 1.5, vout: 6 },
+      { rl: 2, vout: 6.7 }, { rl: 2.5, vout: 7.1 }, { rl: 3, vout: 7.4 }, { rl: 3.5, vout: 7.4 },
+      { rl: 4, vout: 7.4 }, { rl: 4.5, vout: 7.4 }
+    ];
+
+    // =========================================================================
+    // Statistical Helpers
+    // =========================================================================
+    function linReg(xs, ys) {
+      const n = xs.length;
+      const sumX = xs.reduce((a, b) => a + b, 0);
+      const sumY = ys.reduce((a, b) => a + b, 0);
+      const sumX2 = xs.reduce((a, b) => a + b * b, 0);
+      const sumY2 = ys.reduce((a, b) => a + b * b, 0);
+      const sumXY = xs.reduce((a, x, i) => a + x * ys[i], 0);
+      const denom = n * sumX2 - sumX * sumX;
+      const slope = (n * sumXY - sumX * sumY) / denom;
+      const intercept = (sumY - slope * sumX) / n;
+      const meanY = sumY / n;
+      const ssTot = ys.reduce((a, y) => a + Math.pow(y - meanY, 2), 0);
+      const ssRes = ys.reduce((a, y, i) => a + Math.pow(y - (slope * xs[i] + intercept), 2), 0);
+      const r2 = 1 - ssRes / ssTot;
+      const sY = Math.sqrt(ssRes / (n - 2));
+      const slopeErr = sY * Math.sqrt(n / denom);
+      return { slope, intercept, r2, ssRes, slopeErr };
+    }
+
+    function stats(arr) {
+      const n = arr.length;
+      const mean = arr.reduce((a, b) => a + b, 0) / n;
+      const variance = arr.reduce((a, v) => a + Math.pow(v - mean, 2), 0) / (n - 1);
+      const stdDev = Math.sqrt(variance);
+      const stdErr = stdDev / Math.sqrt(n);
+      return { n, mean, stdDev, stdErr };
+    }
+
+    // =========================================================================
+    // Tooltip Logic
+    // =========================================================================
+    const tooltipEl = document.getElementById('tooltip');
+    function showTip(evt, html) {
+      tooltipEl.innerHTML = html;
+      tooltipEl.classList.remove('hidden');
+      const pad = 12;
+      let left = evt.clientX + pad;
+      let top = evt.clientY - pad;
+      const rect = tooltipEl.getBoundingClientRect();
+      if (left + rect.width > window.innerWidth - 10) left = evt.clientX - rect.width - pad;
+      if (top + rect.height > window.innerHeight - 10) top = evt.clientY - rect.height - pad;
+      if (top < 10) top = 10;
+      tooltipEl.style.left = left + 'px';
+      tooltipEl.style.top = top + 'px';
+    }
+    function hideTip() {
+      tooltipEl.classList.add('hidden');
+    }
+
+    // =========================================================================
+    // SVG Chart Builders
+    // =========================================================================
+    function createXYChart({
+      title,
+      xLabel,
+      yLabel,
+      points, // [{ x, y, errY?, label? }]
+      lineSeries = [], // [{ points: [{x,y}], color, dashed, label }]
+      highlightBand = null, // { x1, x2, label }
+      xFmt = (v) => v.toFixed(2),
+      yFmt = (v) => v.toFixed(2),
+      color = 'var(--chart-1)',
+      connectPoints = false,
+      height = 310
+    }) {
+      const W = 640, H = height;
+      const M = { top: 24, right: 24, bottom: 48, left: 62 };
+      const pw = W - M.left - M.right;
+      const ph = H - M.top - M.bottom;
+
+      const allX = [...points.map(p => p.x), ...lineSeries.flatMap(s => s.points.map(p => p.x))];
+      const allY = [
+        ...points.map(p => p.y + (p.errY || 0)),
+        ...points.map(p => p.y - (p.errY || 0)),
+        ...lineSeries.flatMap(s => s.points.map(p => p.y))
+      ];
+      let xMin = Math.min(...allX), xMax = Math.max(...allX);
+      let yMin = Math.min(...allY), yMax = Math.max(...allY);
+      const xPad = (xMax - xMin) * 0.06 || 1;
+      const yPad = (yMax - yMin) * 0.1 || 1;
+      xMin -= xPad; xMax += xPad;
+      yMin = yMin >= 0 && yMin - yPad < 0 ? 0 : yMin - yPad;
+      yMax += yPad;
+
+      const sx = (x) => M.left + ((x - xMin) / (xMax - xMin)) * pw;
+      const sy = (y) => M.top + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+      const ticks = 5;
+      let gridSvg = '';
+      for (let i = 0; i <= ticks; i++) {
+        const yVal = yMin + (i / ticks) * (yMax - yMin);
+        const yPos = sy(yVal);
+        gridSvg += `<line x1="${M.left}" y1="${yPos}" x2="${W - M.right}" y2="${yPos}" stroke="var(--border)" stroke-opacity="0.55" stroke-dasharray="3,3" />`;
+        gridSvg += `<text x="${M.left - 8}" y="${yPos + 4}" text-anchor="end" fill="var(--muted-foreground)" font-size="12">${yFmt(yVal)}</text>`;
+
+        const xVal = xMin + (i / ticks) * (xMax - xMin);
+        const xPos = sx(xVal);
+        gridSvg += `<line x1="${xPos}" y1="${M.top}" x2="${xPos}" y2="${H - M.bottom}" stroke="var(--border)" stroke-opacity="0.4" stroke-dasharray="3,3" />`;
+        gridSvg += `<text x="${xPos}" y="${H - M.bottom + 18}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">${xFmt(xVal)}</text>`;
+      }
+
+      let bandSvg = '';
+      if (highlightBand) {
+        const bx1 = sx(highlightBand.x1);
+        const bx2 = sx(highlightBand.x2);
+        bandSvg = `
+          <rect x="${bx1}" y="${M.top}" width="${bx2 - bx1}" height="${ph}" fill="var(--success)" fill-opacity="0.12" />
+          <text x="${(bx1 + bx2) / 2}" y="${M.top + 16}" text-anchor="middle" fill="var(--success)" font-size="12" font-weight="600">${highlightBand.label}</text>
+        `;
+      }
+
+      let linesSvg = '';
+      if (connectPoints && points.length > 1) {
+        const d = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+        linesSvg += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.2" />`;
+      }
+
+      lineSeries.forEach(s => {
+        const d = s.points.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+        linesSvg += `<path d="${d}" fill="none" stroke="${s.color || 'var(--chart-2)'}" stroke-width="2.2" ${s.dashed ? 'stroke-dasharray="6,4"' : ''} />`;
+      });
+
+      const uid = 'pts_' + Math.random().toString(36).slice(2, 9);
+      let ptsSvg = '';
+      points.forEach((p, idx) => {
+        const cx = sx(p.x);
+        const cy = sy(p.y);
+        if (p.errY) {
+          const top = sy(p.y + p.errY);
+          const bot = sy(p.y - p.errY);
+          ptsSvg += `<line x1="${cx}" y1="${top}" x2="${cx}" y2="${bot}" stroke="${color}" stroke-width="1.5" stroke-opacity="0.7" />`;
+          ptsSvg += `<line x1="${cx - 4}" y1="${top}" x2="${cx + 4}" y2="${top}" stroke="${color}" stroke-width="1.5" stroke-opacity="0.7" />`;
+          ptsSvg += `<line x1="${cx - 4}" y1="${bot}" x2="${cx + 4}" y2="${bot}" stroke="${color}" stroke-width="1.5" stroke-opacity="0.7" />`;
+        }
+        ptsSvg += `<circle cx="${cx}" cy="${cy}" r="4.8" fill="${color}" stroke="var(--card)" stroke-width="1.5" class="cursor-pointer hover:r-6 transition-all" data-tip-idx="${idx}" />`;
+      });
+
+      const wrap = document.createElement('div');
+      wrap.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 min-w-0';
+      wrap.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm font-semibold text-[var(--foreground)]">${title}</h3>
+          ${lineSeries.length ? `<div class="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${color}"></span>Experimental</span>
+            ${lineSeries.map(s => `<span class="flex items-center gap-1.5"><span class="w-3 h-0.5 inline-block" style="background:${s.color}"></span>${s.label}</span>`).join('')}
+          </div>` : ''}
+        </div>
+        <div class="w-full overflow-x-auto">
+          <svg id="${uid}" viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[460px] select-none">
+            ${bandSvg}
+            ${gridSvg}
+            <line x1="${M.left}" y1="${H - M.bottom}" x2="${W - M.right}" y2="${H - M.bottom}" stroke="var(--border)" stroke-width="1.5" />
+            <line x1="${M.left}" y1="${M.top}" x2="${M.left}" y2="${H - M.bottom}" stroke="var(--border)" stroke-width="1.5" />
+            ${linesSvg}
+            ${ptsSvg}
+            <text x="${M.left + pw / 2}" y="${H - 8}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">${xLabel}</text>
+            <text x="16" y="${M.top + ph / 2}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" transform="rotate(-90 16 ${M.top + ph / 2})">${yLabel}</text>
+          </svg>
+        </div>
+      `;
+
+      const svg = wrap.querySelector(`#${uid}`);
+      svg.querySelectorAll('[data-tip-idx]').forEach(el => {
+        const idx = +el.getAttribute('data-tip-idx');
+        const p = points[idx];
+        el.addEventListener('mousemove', (e) => showTip(e, p.tip || `${xLabel}: ${xFmt(p.x)}<br>${yLabel}: ${yFmt(p.y)}`));
+        el.addEventListener('mouseleave', hideTip);
+      });
+      return wrap;
+    }
+
+    function createBarChart({ title, bars, yLabel, height = 300 }) {
+      const W = 640, H = height;
+      const M = { top: 24, right: 24, bottom: 44, left: 56 };
+      const pw = W - M.left - M.right;
+      const ph = H - M.top - M.bottom;
+
+      const yMax = Math.max(...bars.map(b => b.value + b.err)) * 1.15;
+      const sy = (y) => M.top + ph - (y / yMax) * ph;
+
+      let gridSvg = '';
+      for (let i = 0; i <= 5; i++) {
+        const val = (i / 5) * yMax;
+        const yPos = sy(val);
+        gridSvg += `<line x1="${M.left}" y1="${yPos}" x2="${W - M.right}" y2="${yPos}" stroke="var(--border)" stroke-opacity="0.55" stroke-dasharray="3,3" />`;
+        gridSvg += `<text x="${M.left - 8}" y="${yPos + 4}" text-anchor="end" fill="var(--muted-foreground)" font-size="12">${val.toFixed(1)}</text>`;
+      }
+
+      const slotW = pw / bars.length;
+      const barW = Math.min(54, slotW * 0.58);
+      const uid = 'bars_' + Math.random().toString(36).slice(2, 9);
+      let barsSvg = '';
+      bars.forEach((b, i) => {
+        const cx = M.left + slotW * i + slotW / 2;
+        const bx = cx - barW / 2;
+        const by = sy(b.value);
+        const bh = H - M.bottom - by;
+        const topErr = sy(b.value + b.err);
+        const botErr = sy(Math.max(0, b.value - b.err));
+        barsSvg += `
+          <rect x="${bx}" y="${by}" width="${barW}" height="${bh}" rx="4" fill="var(--chart-1)" fill-opacity="0.82" class="cursor-pointer hover:opacity-100" data-bar-idx="${i}" />
+          <line x1="${cx}" y1="${topErr}" x2="${cx}" y2="${botErr}" stroke="var(--foreground)" stroke-width="1.6" />
+          <line x1="${cx - 5}" y1="${topErr}" x2="${cx + 5}" y2="${topErr}" stroke="var(--foreground)" stroke-width="1.6" />
+          <line x1="${cx - 5}" y1="${botErr}" x2="${cx + 5}" y2="${botErr}" stroke="var(--foreground)" stroke-width="1.6" />
+          <text x="${cx}" y="${H - M.bottom + 18}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">${b.label}</text>
+        `;
+      });
+
+      const wrap = document.createElement('div');
+      wrap.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 min-w-0';
+      wrap.innerHTML = `
+        <h3 class="text-sm font-semibold text-[var(--foreground)] mb-2">${title}</h3>
+        <div class="w-full overflow-x-auto">
+          <svg id="${uid}" viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[440px] select-none">
+            ${gridSvg}
+            <line x1="${M.left}" y1="${H - M.bottom}" x2="${W - M.right}" y2="${H - M.bottom}" stroke="var(--border)" stroke-width="1.5" />
+            <line x1="${M.left}" y1="${M.top}" x2="${M.left}" y2="${H - M.bottom}" stroke="var(--border)" stroke-width="1.5" />
+            ${barsSvg}
+            <text x="16" y="${M.top + ph / 2}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" transform="rotate(-90 16 ${M.top + ph / 2})">${yLabel}</text>
+          </svg>
+        </div>
+      `;
+      const svg = wrap.querySelector(`#${uid}`);
+      svg.querySelectorAll('[data-bar-idx]').forEach(el => {
+        const b = bars[+el.getAttribute('data-bar-idx')];
+        el.addEventListener('mousemove', (e) => showTip(e, `<strong>${b.label}</strong><br>Mean: ${b.value.toFixed(2)} &plusmn; ${b.err.toFixed(2)}<br>Std Dev: ${b.stdDev.toFixed(2)} (n=${b.n})`));
+        el.addEventListener('mouseleave', hideTip);
+      });
+      return wrap;
+    }
+
+    function createHistogramChart({ title, values, mu, std, height = 300 }) {
+      const W = 640, H = height;
+      const M = { top: 24, right: 24, bottom: 44, left: 56 };
+      const pw = W - M.left - M.right;
+      const ph = H - M.top - M.bottom;
+
+      const minV = Math.min(...values);
+      const maxV = Math.max(...values);
+      const bins = [];
+      for (let v = minV; v <= maxV; v++) {
+        const count = values.filter(x => x === v).length;
+        bins.push({ v, count, density: count / values.length });
+      }
+
+      const normPdf = (x) => (1 / (std * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * Math.pow((x - mu) / std, 2));
+      const curvePts = [];
+      for (let x = minV - 0.5; x <= maxV + 0.5; x += 0.25) {
+        curvePts.push({ x, y: normPdf(x) });
+      }
+      const yMax = Math.max(...bins.map(b => b.density), ...curvePts.map(p => p.y)) * 1.15;
+
+      const xMin = minV - 0.6, xMax = maxV + 0.6;
+      const sx = (x) => M.left + ((x - xMin) / (xMax - xMin)) * pw;
+      const sy = (y) => M.top + ph - (y / yMax) * ph;
+
+      let gridSvg = '';
+      for (let i = 0; i <= 5; i++) {
+        const val = (i / 5) * yMax;
+        const yPos = sy(val);
+        gridSvg += `<line x1="${M.left}" y1="${yPos}" x2="${W - M.right}" y2="${yPos}" stroke="var(--border)" stroke-opacity="0.5" stroke-dasharray="3,3" />`;
+        gridSvg += `<text x="${M.left - 8}" y="${yPos + 4}" text-anchor="end" fill="var(--muted-foreground)" font-size="12">${val.toFixed(2)}</text>`;
+      }
+
+      const barW = Math.max(8, (pw / (xMax - xMin)) * 0.78);
+      const uid = 'hist_' + Math.random().toString(36).slice(2, 9);
+      let barsSvg = '';
+      bins.forEach((b, i) => {
+        const cx = sx(b.v);
+        const by = sy(b.density);
+        const bh = H - M.bottom - by;
+        barsSvg += `<rect x="${cx - barW / 2}" y="${by}" width="${barW}" height="${bh}" rx="3" fill="var(--chart-3)" fill-opacity="0.68" stroke="var(--card)" stroke-width="1" class="cursor-pointer" data-hist-idx="${i}" />`;
+        barsSvg += `<text x="${cx}" y="${H - M.bottom + 18}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">${b.v}</text>`;
+      });
+
+      const curveD = curvePts.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+
+      const wrap = document.createElement('div');
+      wrap.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 min-w-0';
+      wrap.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm font-semibold text-[var(--foreground)]">${title}</h3>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">&mu;=${mu.toFixed(2)}, &sigma;=${std.toFixed(2)}</span>
+        </div>
+        <div class="w-full overflow-x-auto">
+          <svg id="${uid}" viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[440px] select-none">
+            ${gridSvg}
+            <line x1="${M.left}" y1="${H - M.bottom}" x2="${W - M.right}" y2="${H - M.bottom}" stroke="var(--border)" stroke-width="1.5" />
+            <line x1="${M.left}" y1="${M.top}" x2="${M.left}" y2="${H - M.bottom}" stroke="var(--border)" stroke-width="1.5" />
+            ${barsSvg}
+            <path d="${curveD}" fill="none" stroke="var(--chart-2)" stroke-width="2.4" stroke-dasharray="6,4" />
+            <text x="${M.left + pw / 2}" y="${H - 8}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">Counts per Interval</text>
+            <text x="16" y="${M.top + ph / 2}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" transform="rotate(-90 16 ${M.top + ph / 2})">Probability Density</text>
+          </svg>
+        </div>
+      `;
+      const svg = wrap.querySelector(`#${uid}`);
+      svg.querySelectorAll('[data-hist-idx]').forEach(el => {
+        const b = bins[+el.getAttribute('data-hist-idx')];
+        el.addEventListener('mousemove', (e) => showTip(e, `Count = ${b.v}<br>Frequency: ${b.count} / ${values.length}<br>Density: ${b.density.toFixed(4)}`));
+        el.addEventListener('mouseleave', hideTip);
+      });
+      return wrap;
+    }
+
+    function metricCard(label, value, sub = '') {
+      const div = document.createElement('div');
+      div.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl p-4';
+      div.innerHTML = `
+        <div class="text-xs text-[var(--muted-foreground)]">${label}</div>
+        <div class="text-xl font-semibold font-mono tabular-nums text-[var(--foreground)] mt-1">${value}</div>
+        ${sub ? `<div class="text-xs text-[var(--muted-foreground)] mt-1 font-mono">${sub}</div>` : ''}
+      `;
+      return div;
+    }
+
+    function dataTable(headers, rows) {
+      const wrap = document.createElement('div');
+      wrap.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden';
+      wrap.innerHTML = `
+        <div class="px-4 py-3 border-b border-[var(--border)] text-sm font-semibold text-[var(--foreground)]">Experimental Data Table</div>
+        <div class="overflow-x-auto max-h-72 overflow-y-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-[var(--content)] text-[var(--muted-foreground)] sticky top-0">
+              <tr>${headers.map(h => `<th class="px-3 py-2 font-medium border-b border-[var(--border)]">${h}</th>`).join('')}</tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)] font-mono tabular-nums">
+              ${rows.map(r => `<tr class="hover:bg-[var(--content)]">${r.map(c => `<td class="px-3 py-1.5">${c}</td>`).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      return wrap;
+    }
+
+    // =========================================================================
+    // Tab Renderers
+    // =========================================================================
+    function renderOverview(root) {
+      const grid = document.createElement('div');
+      grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+
+      const cards = [
+        {
+          tab: 'bandgap',
+          folder: 'band_gap/',
+          title: 'Semiconductor Band Gap',
+          desc: 'Reverse saturation current vs temperature (318–348 K). Linear fit of log10(Ic) vs 1000/T yields slope m = -1.9068 ± 0.0835.',
+          stats: ['16 measurements', 'R² = 0.9739', 'bandgap.csv + bandgap.ipynb']
+        },
+        {
+          tab: 'gm',
+          folder: 'gm_counter_background/',
+          title: 'G-M Background & Linear Absorption',
+          desc: 'Practical 3: Linear absorption coefficient μ = 0.1536 mm⁻¹ across 0–20 mm thickness. Practical 24: 599 directional background counts (6 directions) fitted to Gaussian (μ = 4.65, σ = 2.02).',
+          stats: ['599 + 11 data points', 'μ = 0.1536 mm⁻¹', 'data.csv + absorption_data.csv']
+        },
+        {
+          tab: 'inverse',
+          folder: 'inverse_square/',
+          title: 'G-M Plateau & Inverse Square Law',
+          desc: 'Geiger-Müller plateau curve (350–800 V, plateau 425–800 V) and Inverse-Square verification (2–9 cm) with net count rate vs 1/r² (R² = 0.9928).',
+          stats: ['19 voltage + 8 distance rows', 'R² = 0.9928', 'inverse_square.csv + inverse_square1.csv']
+        },
+        {
+          tab: 'zener',
+          folder: 'zener_diode/',
+          title: 'Zener Diode Voltage Regulation',
+          desc: 'Line regulation sweep (Vin 0–12 V, regulates at Vz = 7.1 V from 9 V) and Load regulation sweep (RL 0–4.5, stabilizes at 7.4 V from 3.0).',
+          stats: ['13 Vin + 10 RL points', 'Vz ≈ 7.1–7.4 V', 'zener_diode.csv + report.md']
+        }
+      ];
+
+      cards.forEach(c => {
+        const el = document.createElement('div');
+        el.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-[var(--primary)] transition-colors cursor-pointer';
+        el.innerHTML = `
+          <div>
+            <div class="text-xs font-mono text-[var(--primary)]">${c.folder}</div>
+            <h2 class="text-base font-semibold text-[var(--foreground)] mt-1">${c.title}</h2>
+            <p class="text-sm text-[var(--muted-foreground)] mt-2 leading-relaxed">${c.desc}</p>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
+            <div class="flex flex-wrap gap-1.5">
+              ${c.stats.map(s => `<span class="text-xs px-2 py-0.5 rounded bg-[var(--content)] text-[var(--muted-foreground)] font-mono">${s}</span>`).join('')}
+            </div>
+            <span class="text-xs font-medium text-[var(--primary)]">Open &rarr;</span>
+          </div>
+        `;
+        el.addEventListener('click', () => switchTab(c.tab));
+        grid.appendChild(el);
+      });
+      root.appendChild(grid);
+    }
+
+    function renderBandGap(root) {
+      const xs = bandGapData.map(d => 1000 / d.T);
+      const ys = bandGapData.map(d => Math.log10(d.Ic));
+      const reg = linReg(xs, ys);
+      // Eg (in eV) = -2.303 * k_B(eV/K) * 1000 * m (or * 2 for diode ideality/reverse saturation depending on convention)
+      const kB_eV = 8.617333e-5;
+      const eg1 = -2.302585 * kB_eV * 1000 * reg.slope;
+      const eg2 = 2 * eg1;
+
+      const metrics = document.createElement('div');
+      metrics.className = 'grid grid-cols-2 sm:grid-cols-4 gap-3';
+      metrics.append(
+        metricCard('Regression Slope (m)', reg.slope.toFixed(4), `± ${reg.slopeErr.toFixed(4)}`),
+        metricCard('Intercept (c)', reg.intercept.toFixed(4), `Σe² = ${reg.ssRes.toFixed(5)}`),
+        metricCard('Goodness of Fit (R²)', reg.r2.toFixed(4), '16 data points'),
+        metricCard('Band Gap Estimate', `${eg2.toFixed(3)} eV`, `2.303·k·1000·|m| = ${eg1.toFixed(3)} eV`)
+      );
+      root.appendChild(metrics);
+
+      const charts = document.createElement('div');
+      charts.className = 'grid grid-cols-1 lg:grid-cols-2 gap-4';
+
+      const xMin = Math.min(...xs), xMax = Math.max(...xs);
+      charts.appendChild(createXYChart({
+        title: 'Arrhenius Plot: log10(Ic) vs 1000 / T',
+        xLabel: '1000 / T (K⁻¹)',
+        yLabel: 'log10(Ic)',
+        color: 'var(--chart-1)',
+        points: bandGapData.map((d, i) => ({
+          x: xs[i],
+          y: ys[i],
+          tip: `T = ${d.T} K<br>1000/T = ${xs[i].toFixed(4)}<br>Ic = ${d.Ic}<br>log10(Ic) = ${ys[i].toFixed(4)}`
+        })),
+        lineSeries: [{
+          label: `Best Fit (y=${reg.slope.toFixed(3)}x+${reg.intercept.toFixed(3)})`,
+          color: 'var(--chart-2)',
+          points: [
+            { x: xMin, y: reg.slope * xMin + reg.intercept },
+            { x: xMax, y: reg.slope * xMax + reg.intercept }
+          ]
+        }],
+        xFmt: v => v.toFixed(3),
+        yFmt: v => v.toFixed(2)
+      }));
+
+      charts.appendChild(createXYChart({
+        title: 'Collector Current Ic vs Temperature T',
+        xLabel: 'Temperature T (K)',
+        yLabel: 'Current Ic',
+        color: 'var(--chart-4)',
+        connectPoints: true,
+        points: bandGapData.map(d => ({
+          x: d.T,
+          y: d.Ic,
+          tip: `T = ${d.T} K (${d.T - 273}°C)<br>Ic = ${d.Ic}`
+        })),
+        xFmt: v => v.toFixed(0),
+        yFmt: v => v.toFixed(0)
+      }));
+      root.appendChild(charts);
+
+      root.appendChild(dataTable(
+        ['T (K)', 'Current Ic', '1000 / T', 'log10(Ic)', 'Fit y_th', 'Residual (e_y)'],
+        bandGapData.map((d, i) => {
+          const yth = reg.slope * xs[i] + reg.intercept;
+          return [d.T, d.Ic, xs[i].toFixed(5), ys[i].toFixed(5), yth.toFixed(5), (ys[i] - yth).toFixed(5)];
+        })
+      ));
+    }
+
+    function renderGM(root) {
+      // Practical 3: Absorption
+      const absX = absorptionData.map(d => d.x);
+      const absLnY = absorptionData.map(d => Math.log(d.counts));
+      const absReg = linReg(absX, absLnY);
+      const muAbs = Math.abs(absReg.slope);
+
+      // Practical 24: Background
+      const dirs = Object.keys(gmDirectionalRaw);
+      const dirStats = dirs.map(d => {
+        const s = stats(gmDirectionalRaw[d]);
+        return { label: d.charAt(0).toUpperCase() + d.slice(1), value: s.mean, err: s.stdErr, stdDev: s.stdDev, n: s.n };
+      });
+      const pooled = dirs.flatMap(d => gmDirectionalRaw[d]);
+      const pooledStats = stats(pooled);
+      const popStd = Math.sqrt(pooled.reduce((a, v) => a + Math.pow(v - pooledStats.mean, 2), 0) / pooled.length);
+
+      const metrics = document.createElement('div');
+      metrics.className = 'grid grid-cols-2 sm:grid-cols-4 gap-3';
+      metrics.append(
+        metricCard('Absorption Coeff (μ)', `${muAbs.toFixed(4)} mm⁻¹`, `R² = ${absReg.r2.toFixed(4)}`),
+        metricCard('Half-Value Layer', `${(Math.LN2 / muAbs).toFixed(2)} mm`, 'ln(2) / μ'),
+        metricCard('Background Mean (μ)', pooledStats.mean.toFixed(2), `${pooled.length} total intervals`),
+        metricCard('Background Std (σ)', popStd.toFixed(2), `Range: ${Math.min(...pooled)}–${Math.max(...pooled)}`)
+      );
+      root.appendChild(metrics);
+
+      // Absorption chart + Directional bar chart
+      const row1 = document.createElement('div');
+      row1.className = 'grid grid-cols-1 lg:grid-cols-2 gap-4';
+
+      row1.appendChild(createXYChart({
+        title: 'Practical 3: Linear Absorption ln(I) vs Thickness',
+        xLabel: 'Thickness x (mm)',
+        yLabel: 'ln(Counts)',
+        color: 'var(--chart-1)',
+        points: absorptionData.map((d, i) => ({
+          x: d.x,
+          y: absLnY[i],
+          errY: d.err / d.counts,
+          tip: `x = ${d.x} mm<br>Counts = ${d.counts} &plusmn; ${d.err}<br>ln(I) = ${absLnY[i].toFixed(4)}`
+        })),
+        lineSeries: [{
+          label: `OLS Fit (μ=${muAbs.toFixed(4)} mm⁻¹)`,
+          color: 'var(--chart-2)',
+          dashed: true,
+          points: [
+            { x: 0, y: absReg.intercept },
+            { x: 20, y: absReg.slope * 20 + absReg.intercept }
+          ]
+        }],
+        xFmt: v => v.toFixed(0),
+        yFmt: v => v.toFixed(2)
+      }));
+
+      row1.appendChild(createBarChart({
+        title: 'Practical 24: Directional Background Radiation (± SE)',
+        bars: dirStats,
+        yLabel: 'Mean Counts / Interval'
+      }));
+      root.appendChild(row1);
+
+      // Histogram with Gaussian fit
+      root.appendChild(createHistogramChart({
+        title: 'Practical 24: Pooled Background Radiation Histogram & Gaussian PDF',
+        values: pooled,
+        mu: pooledStats.mean,
+        std: popStd
+      }));
+
+      root.appendChild(dataTable(
+        ['Thickness (mm)', 'Counts (I)', 'Count Error (±√I)', 'ln(I)', 'Fit ln(I)'],
+        absorptionData.map((d, i) => [d.x.toFixed(1), d.counts, d.err.toFixed(2), absLnY[i].toFixed(4), (absReg.slope * d.x + absReg.intercept).toFixed(4)])
+      ));
+    }
+
+    function renderInverseSquare(root) {
+      const bgAvg = 15;
+      const invX = inverseSquareData.map(d => 1 / (d.r * d.r));
+      const netY = inverseSquareData.map(d => d.avg - bgAvg);
+      const reg = linReg(invX, netY);
+
+      const plateauSlice = gmPlateauData.filter(d => d.v >= 425 && d.v <= 800).map(d => d.avg);
+      const pStats = stats(plateauSlice);
+
+      const metrics = document.createElement('div');
+      metrics.className = 'grid grid-cols-2 sm:grid-cols-4 gap-3';
+      metrics.append(
+        metricCard('GM Threshold Voltage', '400 V', 'Plateau: 425–800 V'),
+        metricCard('Plateau Mean Count', `${pStats.mean.toFixed(0)} cpm`, `Std Dev: ±${pStats.stdDev.toFixed(1)}`),
+        metricCard('Inverse-Sq Slope', reg.slope.toFixed(1), `Intercept: ${reg.intercept.toFixed(1)}`),
+        metricCard('Inverse-Sq R²', reg.r2.toFixed(4), 'Net = Avg − 15 bg')
+      );
+      root.appendChild(metrics);
+
+      const charts = document.createElement('div');
+      charts.className = 'grid grid-cols-1 lg:grid-cols-2 gap-4';
+
+      charts.appendChild(createXYChart({
+        title: 'G-M Counter Characteristic Plateau Curve',
+        xLabel: 'Applied Voltage (V)',
+        yLabel: 'Average Count (cpm)',
+        color: 'var(--chart-1)',
+        connectPoints: true,
+        highlightBand: { x1: 425, x2: 800, label: 'Plateau Region (425–800 V)' },
+        points: gmPlateauData.map(d => ({
+          x: d.v,
+          y: d.avg,
+          tip: `Voltage: ${d.v} V<br>Avg: ${d.avg} cpm<br>Trials: ${d.c1}, ${d.c2}, ${d.c3}`
+        })),
+        xFmt: v => v.toFixed(0),
+        yFmt: v => v.toFixed(0)
+      }));
+
+      const minInv = Math.min(...invX), maxInv = Math.max(...invX);
+      charts.appendChild(createXYChart({
+        title: 'Inverse Square Law: Net Count Rate vs 1 / r²',
+        xLabel: '1 / Distance² (cm⁻²)',
+        yLabel: 'Net Count Rate (cpm)',
+        color: 'var(--chart-4)',
+        points: inverseSquareData.map((d, i) => ({
+          x: invX[i],
+          y: netY[i],
+          tip: `r = ${d.r} cm (1/r² = ${invX[i].toFixed(4)})<br>Avg: ${d.avg}, Net: ${netY[i]}`
+        })),
+        lineSeries: [{
+          label: `Linear Fit (R²=${reg.r2.toFixed(4)})`,
+          color: 'var(--chart-2)',
+          points: [
+            { x: minInv, y: reg.slope * minInv + reg.intercept },
+            { x: maxInv, y: reg.slope * maxInv + reg.intercept }
+          ]
+        }],
+        xFmt: v => v.toFixed(3),
+        yFmt: v => v.toFixed(0)
+      }));
+      root.appendChild(charts);
+
+      root.appendChild(dataTable(
+        ['Distance r', '1 / r²', 'Trial 1–5 Avg', 'Net Count (Avg − 15)', 'Fitted Net'],
+        inverseSquareData.map((d, i) => [d.r, invX[i].toFixed(5), d.avg, netY[i], (reg.slope * invX[i] + reg.intercept).toFixed(1)])
+      ));
+    }
+
+    function renderZener(root) {
+      const metrics = document.createElement('div');
+      metrics.className = 'grid grid-cols-2 sm:grid-cols-4 gap-3';
+      metrics.append(
+        metricCard('Zener Voltage (Line)', '7.1 V', 'Regulated for Vin = 9–12 V'),
+        metricCard('Zener Voltage (Load)', '7.4 V', 'Regulated for RL = 3.0–4.5'),
+        metricCard('Vin Sweep Range', '0 – 12 V', '13 measurements'),
+        metricCard('RL Sweep Range', '0 – 4.5', '10 measurements')
+      );
+      root.appendChild(metrics);
+
+      const charts = document.createElement('div');
+      charts.className = 'grid grid-cols-1 lg:grid-cols-2 gap-4';
+
+      charts.appendChild(createXYChart({
+        title: 'Line Regulation: Output Voltage vs Input Voltage',
+        xLabel: 'Input Voltage Vin (V)',
+        yLabel: 'Output Voltage Vout (V)',
+        color: 'var(--chart-1)',
+        connectPoints: true,
+        highlightBand: { x1: 9, x2: 12, label: 'Zener Regulation (7.1 V)' },
+        points: zenerLineData.map(d => ({
+          x: d.vin,
+          y: d.vout,
+          tip: `Vin = ${d.vin} V<br>Vout = ${d.vout} V`
+        })),
+        xFmt: v => v.toFixed(0),
+        yFmt: v => v.toFixed(1)
+      }));
+
+      charts.appendChild(createXYChart({
+        title: 'Load Regulation: Output Voltage vs Load Resistance',
+        xLabel: 'Load Resistance RL',
+        yLabel: 'Output Voltage Vout (V)',
+        color: 'var(--chart-5)',
+        connectPoints: true,
+        highlightBand: { x1: 3.0, x2: 4.5, label: 'Regulated (7.4 V)' },
+        points: zenerLoadData.map(d => ({
+          x: d.rl,
+          y: d.vout,
+          tip: `RL = ${d.rl}<br>Vout = ${d.vout} V`
+        })),
+        xFmt: v => v.toFixed(1),
+        yFmt: v => v.toFixed(1)
+      }));
+      root.appendChild(charts);
+
+      const tables = document.createElement('div');
+      tables.className = 'grid grid-cols-1 lg:grid-cols-2 gap-4';
+      tables.appendChild(dataTable(['Vin (V)', 'Vout (V)'], zenerLineData.map(d => [d.vin, d.vout.toFixed(1)])));
+      tables.appendChild(dataTable(['Load Resistance RL', 'Output Voltage (V)'], zenerLoadData.map(d => [d.rl.toFixed(1), d.vout.toFixed(1)])));
+      root.appendChild(tables);
+    }
+
+    // =========================================================================
+    // Tab Switching & Theme Support
+    // =========================================================================
+    let activeTab = 'overview';
+    const renderers = {
+      overview: renderOverview,
+      bandgap: renderBandGap,
+      gm: renderGM,
+      inverse: renderInverseSquare,
+      zener: renderZener
+    };
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('border-[var(--primary)]', isActive);
+        btn.classList.toggle('text-[var(--primary)]', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !isActive);
+      });
+      const root = document.getElementById('tab-content');
+      root.innerHTML = '';
+      renderers[tab](root);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    window.addEventListener('themechange', () => switchTab(activeTab));
+    switchTab('overview');
+  </script>
+</body>
+</html>
+
